@@ -74,10 +74,13 @@ Singleton {
     function updateItems(): void {
         const previous = new Map(root.catalogue.map(window => [window.address, window]));
         const current = new Map();
+        let hasNewWindows = false;
         for (const client of Kwin.windowList) {
-            if (!client.address || client.class?.toLowerCase().includes("xwaylandvideobridge"))
+            if (!client.address || client.skipSwitcher || client.class?.toLowerCase().includes("xwaylandvideobridge"))
                 continue;
             const old = previous.get(client.address);
+            if (!old)
+                hasNewWindows = true;
             const app = client.class || "";
             current.set(client.address, {
                 address: client.address,
@@ -101,16 +104,15 @@ Singleton {
             });
         }
 
-        const recent = root.catalogue.map(row => row.address).filter(address => current.has(address));
-        const retained = new Set(recent);
-        for (const address of current.keys()) {
-            if (!retained.has(address))
-                recent.push(address);
-        }
-
-        const active = Kwin.activeWindow?.address ?? "";
+        // Ignore transient activation while Alt is held or KWin is still
+        // delivering focus. Only the confirmed destination moves to the front.
+        const focused = Kwin.activeWindow?.address ?? "";
+        const waiting = root.pendingSwitch && Kwin.pendingFocusAddress === root.pendingSwitch.to
+            && focused !== root.pendingSwitch.to;
+        const active = root.isSwitching || waiting ? "" : focused;
         const previousAddress = SwitcherModel.settledPrevious(root.pendingSwitch, active);
-        root.catalogue = SwitcherModel.recentFirst(recent.map(address => current.get(address)), active, previousAddress);
+        const stack = hasNewWindows ? KWinActiveWindowBridge.stackingOrder() : [];
+        root.catalogue = SwitcherModel.mergeRecent(current, root.catalogue, stack, active, previousAddress);
         root.reconcilePendingSwitch();
     }
 

@@ -55,6 +55,7 @@ void PlasmaWindowHandle::org_kde_plasma_window_state_changed(uint32_t flags) {
     bool fullscreen = (flags & QtWayland::org_kde_plasma_window_management::state_fullscreen);
     bool demandsAttention = (flags & QtWayland::org_kde_plasma_window_management::state_demands_attention);
     bool skipTaskbar = (flags & QtWayland::org_kde_plasma_window_management::state_skiptaskbar);
+    bool skipSwitcher = (flags & QtWayland::org_kde_plasma_window_management::state_skipswitcher);
 
     bool changed = false;
     if (m_isActive != active) {
@@ -79,6 +80,10 @@ void PlasmaWindowHandle::org_kde_plasma_window_state_changed(uint32_t flags) {
     }
     if (m_skipTaskbar != skipTaskbar) {
         m_skipTaskbar = skipTaskbar;
+        changed = true;
+    }
+    if (m_skipSwitcher != skipSwitcher) {
+        m_skipSwitcher = skipSwitcher;
         changed = true;
     }
 

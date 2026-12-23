@@ -11,15 +11,18 @@ function gridLayout(count, width, height, gap, preferred, compact, requestedColu
     let columns = limit;
     let tileWidth = minimum;
 
-    // Grow the grid before shrinking previews. Among equally sized layouts,
-    // prefer the shape closest to the available display.
+    // At equal preview sizes prefer full rows, then the display's aspect.
     const target = Math.max(3, Math.ceil(Math.sqrt(count * width / height / aspect)));
+    let bestFit = Infinity;
     for (let n = requestedColumns > 0 ? limit : 1; n <= limit; ++n) {
         const rows = Math.ceil(count / n);
         const size = Math.min(Math.max(preferred, minimum), width / n - gap, (height / rows - gap) * aspect);
-        if (size > tileWidth || (size === tileWidth && Math.abs(n - target) < Math.abs(columns - target))) {
+        const empty = rows * n - count;
+        const fit = Math.abs(n - target) + empty;
+        if (size > tileWidth || (size === tileWidth && fit < bestFit)) {
             columns = n;
             tileWidth = size;
+            bestFit = fit;
         }
     }
 
@@ -123,18 +126,31 @@ function isQuickTap(releases, hold, now) {
     });
 }
 
-function recentFirst(windows, active, previous) {
+// Consume the fresh snapshot once. A raise (including a preview) is not
+// focus: stacking order only seeds windows with no recorded history.
+function mergeRecent(current, history, stack, active, previous) {
     const ordered = [];
-    for (const address of [active, previous]) {
-        const window = windows.find(candidate => candidate.address === address);
-        if (window && !ordered.includes(window))
+    function take(address) {
+        const window = current.get(address);
+        if (window) {
             ordered.push(window);
+            current.delete(address);
+        }
     }
-    for (const window of windows) {
-        if (!ordered.includes(window))
-            ordered.push(window);
-    }
+    take(active);
+    take(previous);
+    for (const window of history)
+        take(window.address);
+    for (let i = stack.length - 1; current.size && i >= 0; --i)
+        take(stack[i]);
+    for (const window of current.values())
+        ordered.push(window);
     return ordered;
+}
+
+function recentFirst(windows, active, previous) {
+    const current = new Map(windows.map(window => [window.address, window]));
+    return mergeRecent(current, windows, [], active, previous);
 }
 
 function anchored(windows, anchor) {

@@ -32,6 +32,7 @@ Item {
     readonly property var switcherView: windowSwitcherGrid.item ?? windowSwitcherList.item
     readonly property int switcherIndex: Windows.selectedIndex
     readonly property real switcherAvailableWidth: Math.min(root.maxWidth, Tokens.sizes.launcher.browseWidth * 1.35)
+    readonly property real switcherSearchWidth: Windows.searching || !Windows.rows.length ? Tokens.sizes.launcher.windowSwitcherWidth : 0
     readonly property var windowSwitcherLayout: root.switcherLayout(Math.max(1, Windows.rows.length))
 
     // Window search accepts the command prefix as literal text.
@@ -59,9 +60,9 @@ Item {
     function switcherLayout(count: int): var {
         const inset = Tokens.padding.large;
         // The launcher budgets for search and its own padding. Also reserve the
-        // bar and dock, the grid loader's inset, and space around the card.
-        const width = Math.max(1, root.maxWidth - root.panels.leftMargin - root.panels.rightMargin - inset * 4);
-        const height = Math.max(1, root.maxHeight - root.panels.topMargin - root.panels.bottomMargin - inset * 4);
+        // bar and dock and leave a margin around the panel.
+        const width = Math.max(1, root.maxWidth - root.panels.leftMargin - root.panels.rightMargin - inset * 2);
+        const height = Math.max(1, root.maxHeight - root.panels.topMargin - root.panels.bottomMargin - inset * 2);
         const scale = Math.max(50, Math.min(150, Config.tabSwitch.previewScale)) / 100;
         const preferred = (root.windowSwitcherCompact ? Tokens.sizes.launcher.browseTileWidth : Tokens.sizes.launcher.windowSwitcherWidth) * scale;
         // Reserve the controls before hover, so revealing them never reflows the grid.
@@ -70,20 +71,17 @@ Item {
         const controls = GlobalConfig.tabSwitch.controlsVisibility !== "never";
         const actionsWidth = controls ? 3 * 24 + 2 * (Tokens.spacing.extraSmall + margin) : 0;
         const textHeight = GlobalConfig.tabSwitch.titleVisibility === "never" ? 0 : Math.ceil(gridTitleMetrics.height);
-        const caption = compact ? (textHeight ? textHeight + margin * 2 : 0)
-            : Math.max(textHeight, Tokens.padding.medium * 2) + margin * 3;
+        const caption = textHeight ? Math.max(textHeight, compact ? 0 : Tokens.padding.medium * 2) + margin : 0;
         const iconSpace = Tokens.padding.large * 2;
         const largestGroup = compact && Windows.session?.scope === "applications"
             ? Windows.rows.reduce((max, row) => Math.max(max, row.windowCount), 1) : 1;
         const badgeWidth = largestGroup > 1 ? Math.ceil(badgeMetrics.advanceWidth(String(largestGroup))) + Tokens.padding.small * 2 + margin : 0;
         const badgeHeight = largestGroup > 1 ? Math.ceil(badgeMetrics.height) + margin * 2 : 0;
-        const minimumWidth = Math.max(actionsWidth, compact ? badgeWidth + iconSpace : 0);
-        const minimumHeight = caption + Math.max(badgeHeight, (controls ? 24 + margin : 0) + (compact ? iconSpace : Tokens.spacing.extraSmall));
+        const minimumWidth = Math.max(actionsWidth, compact ? badgeWidth + iconSpace + margin * 2 : 0);
+        const minimumHeight = margin * 2 + caption + Math.max(badgeHeight, (controls ? 24 : 0) + (compact ? iconSpace : Tokens.spacing.extraSmall));
         const grid = SwitcherModel.gridLayout(count, width, height, Tokens.spacing.medium, preferred, compact, Config.tabSwitch.gridColumns, minimumWidth, minimumHeight);
         // Keep the search field usable even when only a single compact icon remains.
-        const searchWidth = Windows.searching || !Windows.rows.length ? Math.min(width, Tokens.sizes.launcher.windowSwitcherWidth) : 0;
-        grid.panelWidth = Math.max(grid.width, searchWidth) + inset * 2;
-        grid.panelHeight = grid.height + inset * 2;
+        grid.panelWidth = Math.max(grid.width, Math.min(width, root.switcherSearchWidth));
         return grid;
     }
 
@@ -120,8 +118,10 @@ Item {
 
             PropertyChanges {
                 target: root
-                implicitWidth: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.panelWidth : Math.max(root.Tokens.sizes.launcher.itemWidth * 1.2, windowSwitcherList.implicitWidth)
-                implicitHeight: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.panelHeight : Math.min(root.maxHeight, windowSwitcherList.implicitHeight || root.Tokens.sizes.launcher.windowSwitcherHeight)
+                implicitWidth: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.panelWidth
+                    : Math.max(Math.min(root.switcherAvailableWidth, root.switcherSearchWidth), windowSwitcherList.implicitWidth)
+                implicitHeight: root.windowSwitcherGridLayout ? root.windowSwitcherLayout.height
+                    : Math.min(root.maxHeight, windowSwitcherList.implicitHeight || root.Tokens.sizes.launcher.windowSwitcherHeight)
             }
         },
         State {
@@ -167,8 +167,7 @@ Item {
         }
     }
 
-    // The drawer already animates Alt+Tab. A second fade can be interrupted
-    // between releasing Alt and reopening the switcher.
+    // Never leave a mode fade running across two quick Alt+Tab sessions.
     Behavior on state {
         enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim
             && !root.showWindowSwitcher && root.state !== "windowSwitcher" && root.opacity === 1
@@ -457,7 +456,6 @@ Item {
     Loader {
         id: windowSwitcherList
 
-        asynchronous: true
         active: root.state === "windowSwitcher" && !root.windowSwitcherGridLayout
 
         anchors.top: parent.top
@@ -473,7 +471,6 @@ Item {
     Loader {
         id: windowSwitcherGrid
 
-        asynchronous: true
         active: root.state === "windowSwitcher" && root.windowSwitcherGridLayout
 
         // A wider search field must not add columns to the GridView.
@@ -613,16 +610,15 @@ Item {
         }
     }
 
-    // GridView derives its actual column count from width / cellWidth. Keep
-    // both in sync so navigation never targets a transient row during reflow.
+    // The switcher must reach its final size before the first key repeat.
     Behavior on implicitWidth {
-        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim && !windowSwitcherGrid.active
+        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim && !root.showWindowSwitcher
 
         Anim {}
     }
 
     Behavior on implicitHeight {
-        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim && !windowSwitcherGrid.active
+        enabled: root.visibilities.launcher && !root.visibilities.skipLauncherAnim && !root.showWindowSwitcher
 
         Anim {}
     }

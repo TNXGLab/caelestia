@@ -25,6 +25,7 @@ GridView {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     keyNavigationEnabled: false
+    highlightMoveDuration: 0
 
     onCurrentIndexChanged: Qt.callLater(root.revealSelection)
     onColumnsChanged: Qt.callLater(root.revealSelection)
@@ -53,6 +54,7 @@ GridView {
         // GridView keeps its cell positions for scrolling and virtualization.
         // Translate the tile and its hit target together to center the visible row.
         transform: Translate {
+            y: root.gap / 2
             x: {
                 const rowWidth = (tile.rowCount - 1) * root.cellWidth + tile.width;
                 const indexInRow = tile.index - tile.rowStart;

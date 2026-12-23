@@ -467,7 +467,7 @@ StyledWindow {
             id: launcherBg
 
             panel: panels.launcher
-            deformAmount: 0.1
+            deformAmount: Visibilities.launcherMode === "windows" ? 0 : 0.1
             y: panel.y + panels.topMargin + (panels.launcher.vAnchor === "top" ? -5 : (panels.launcher.vAnchor === "bottom" ? 5 : 0)) * panels.launcher.offsetScale
         }
         PanelBg {

@@ -14,35 +14,45 @@ ListView {
 
     readonly property int columns: 1
     readonly property real captionHeight: GlobalConfig.tabSwitch.titleVisibility === "never" ? 0
-        : Math.ceil(titleMetrics.height) + Tokens.spacing.small / 2
-    readonly property real verticalInset: Tokens.padding.large + Tokens.padding.medium
-    readonly property real previewWidth: Math.max(1, Math.min(availableWidth - Tokens.padding.largeIncreased * 2,
-        (availableHeight - verticalInset - captionHeight) * 16 / 9,
-        Tokens.sizes.launcher.windowSwitcherWidth * Math.max(50, Math.min(150, GlobalConfig.tabSwitch.previewScale)) / 100))
-    readonly property real previewHeight: previewWidth * 9 / 16
-    readonly property int itemWidth: Math.min(availableWidth, previewWidth + Tokens.padding.largeIncreased * 2)
-    readonly property int itemsOnScreen: Math.max(1, Math.floor(availableWidth / Math.max(1, itemWidth)))
+        : Math.max(Math.ceil(titleMetrics.height), Tokens.padding.medium * 2) + Tokens.padding.small
+    readonly property real inset: Tokens.padding.small * 2
+    readonly property real previewWidth: Math.max(1, Math.floor(Math.min(availableWidth - inset,
+        (availableHeight - inset - captionHeight) * 16 / 9,
+        Tokens.sizes.launcher.windowSwitcherWidth * Math.max(50, Math.min(150, GlobalConfig.tabSwitch.previewScale)) / 100)))
+    readonly property int itemWidth: previewWidth + inset
+    readonly property int itemsOnScreen: Math.max(1, Math.floor((availableWidth + spacing) / (itemWidth + spacing)))
 
     function incrementCurrentIndex(): void { Windows.cycle(1); }
     function decrementCurrentIndex(): void { Windows.cycle(-1); }
 
-    implicitWidth: Math.min(itemsOnScreen, count) * itemWidth
-    implicitHeight: Math.ceil(previewHeight + verticalInset + captionHeight)
+    spacing: Tokens.spacing.medium
+    implicitWidth: Math.max(0, Math.min(itemsOnScreen, count) * (itemWidth + spacing) - spacing)
+    implicitHeight: Math.ceil(previewWidth * 9 / 16 + inset + captionHeight)
 
     clip: true
     orientation: ListView.Horizontal
     snapMode: ListView.SnapToItem
     boundsBehavior: Flickable.StopAtBounds
     keyNavigationEnabled: false
-    preferredHighlightBegin: Math.max(0, (width - itemWidth) / 2)
-    preferredHighlightEnd: Math.max(0, (width + itemWidth) / 2)
-    highlightRangeMode: count > itemsOnScreen ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
-    highlightMoveDuration: Tokens.anim.durations.expressiveFastSpatial
+    highlightMoveDuration: 0
+    highlightMoveVelocity: -1
 
-    // A drag changes the highlighted card directly, without a shortcut.
-    onCurrentIndexChanged: {
-        if (moving && currentItem?.modelData)
-            Windows.select(currentItem.modelData.key);
+    // Keep the page still while Tab moves within it. Centering a strict
+    // highlight range would scroll past the first and last cards.
+    function revealSelection(): void {
+        if (currentIndex >= 0 && !moving)
+            positionViewAtIndex(currentIndex, ListView.Contain);
+    }
+
+    onCurrentIndexChanged: Qt.callLater(root.revealSelection)
+    onWidthChanged: Qt.callLater(root.revealSelection)
+    onCountChanged: Qt.callLater(root.revealSelection)
+
+    // A pointer drag no longer changes currentIndex through a strict range.
+    onMovementEnded: {
+        const index = indexAt(contentX + width / 2 - spacing, height / 2);
+        if (index >= 0)
+            Windows.select(Windows.rows[index].key);
     }
 
     model: ScriptModel {

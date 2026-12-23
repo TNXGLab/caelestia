@@ -41,6 +41,30 @@ TestCase {
             compare(grid.cellWidth - 12, data.preferred);
     }
 
+    function test_gridAvoidsAnIsolatedLastWindow() {
+        const grid = Switcher.gridLayout(4, 1600, 900, 12, 300, false, 0, 96);
+        compare(grid.columns * Math.ceil(4 / grid.columns), 4);
+        compare(grid.cellWidth, 312);
+    }
+
+    function test_coldStartAndSubsequentFocusHistory() {
+        const a = window("a", "Browser", "A", 1);
+        const b = window("b", "Editor", "B", 2);
+        const c = window("c", "Terminal", "C", 3);
+        const d = window("d", "Files", "D", 4);
+        function order(windows, history, stack, active, previous) {
+            const current = new Map(windows.map(w => [w.address, w]));
+            return Switcher.mergeRecent(current, history, stack, active, previous);
+        }
+        // KWin supplies bottom-to-top stacking, not focus order.
+        const initial = order([a, c, b], [], ["c", "b", "a"], "a", "");
+        compare(initial.map(w => w.address), ["a", "b", "c"]);
+        const next = order([b, c, a], initial, ["a", "b", "c"], "c", "a");
+        compare(next.map(w => w.address), ["c", "a", "b"]);
+        const changed = order([d, c, b], next, ["b", "c", "d"], "", "");
+        compare(changed.map(w => w.address), ["c", "b", "d"]);
+    }
+
     function test_gridRespectsColumnsAndScrollsOnlyAtTheMinimumSize() {
         const manual = Switcher.gridLayout(12, 1800, 900, 12, 300, false, 3, 96);
         compare(manual.columns, 3);

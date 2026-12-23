@@ -36,6 +36,7 @@ public:
     Q_INVOKABLE void setActiveOutputName(const QString& outputName);
 
     QVariantList windowList() const;
+    Q_INVOKABLE QStringList stackingOrder() const;
     QStringList fullscreenOutputs() const;
     QString pendingFocusAddress() const;
     QString highlightedAddress() const;

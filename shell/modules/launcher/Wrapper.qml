@@ -76,18 +76,13 @@ Item {
     }
 
     Behavior on offsetScale {
-        id: slide
-
-        // Show the first frame over fullscreen at full opacity. Always hide
-        // before the shared content switches back to the apps list on release.
-        enabled: !visibilities.skipLauncherAnim
-            && (!Windows.showing || (slide.targetValue !== 1 && !Kwin.hasFullscreenOn(root.screen.name)))
+        enabled: !visibilities.skipLauncherAnim && !Windows.showing
 
         Anim {}
     }
 
     Behavior on avatarOpenScale {
-        enabled: !visibilities.skipLauncherAnim
+        enabled: !visibilities.skipLauncherAnim && !Windows.showing
 
         Anim {
             type: root.shouldBeActive ? Anim.DefaultSpatial : Anim.FastSpatial

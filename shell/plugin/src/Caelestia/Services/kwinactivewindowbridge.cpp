@@ -93,6 +93,10 @@ QVariantList KWinActiveWindowBridge::windowList() const {
     return m_windowList;
 }
 
+QStringList KWinActiveWindowBridge::stackingOrder() const {
+    return PlasmaWindows::instance()->stackingOrder();
+}
+
 QStringList KWinActiveWindowBridge::fullscreenOutputs() const {
     return m_fullscreenOutputs;
 }
@@ -223,6 +227,7 @@ void KWinActiveWindowBridge::onStateChanged(PlasmaWindowHandle* handle) {
         if (newIdx >= 0 && newIdx < m_windowList.size()) {
             QVariantMap map = m_windowList[newIdx].toMap();
             map[QStringLiteral("focused")] = true;
+            map[QStringLiteral("skipSwitcher")] = !handle->hasInitialState() || handle->skipSwitcher();
             m_windowList[newIdx] = map;
             m_windowCache[uuid] = map;
             w = map;
@@ -251,6 +256,7 @@ void KWinActiveWindowBridge::onStateChanged(PlasmaWindowHandle* handle) {
         if (idx >= 0 && idx < m_windowList.size()) {
             QVariantMap map = m_windowList[idx].toMap();
             map[QStringLiteral("focused")] = false;
+            map[QStringLiteral("skipSwitcher")] = !handle->hasInitialState() || handle->skipSwitcher();
             m_windowList[idx] = map;
             m_windowCache[uuid] = map;
         }
@@ -460,6 +466,7 @@ QVariantMap KWinActiveWindowBridge::windowToVariant(PlasmaWindowHandle* w) const
         { QStringLiteral("height"), w->height() }, { QStringLiteral("fullscreen"), w->isFullscreen() },
         { QStringLiteral("maximized"), w->isMaximized() }, { QStringLiteral("minimized"), w->isMinimized() },
         { QStringLiteral("focused"), w->isActive() },
+        { QStringLiteral("skipSwitcher"), !w->hasInitialState() || w->skipSwitcher() },
         { QStringLiteral("floating"), !w->isFullscreen() && !w->isMaximized() },
         { QStringLiteral("output"), getOutputNameForGeometry(w->x(), w->y(), w->width(), w->height()) },
         { QStringLiteral("menuService"), w->menuServiceName() }, { QStringLiteral("menuObject"), w->menuObjectPath() },

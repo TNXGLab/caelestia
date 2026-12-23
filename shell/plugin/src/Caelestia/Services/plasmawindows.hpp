@@ -45,6 +45,8 @@ public:
 
     bool skipTaskbar() const { return m_skipTaskbar; }
 
+    bool skipSwitcher() const { return m_skipSwitcher; }
+
     QStringList desktops() const { return m_desktops; }
 
     QString menuServiceName() const { return m_menuServiceName; }
@@ -104,6 +106,7 @@ private:
     bool m_isFullscreen = false;
     bool m_demandsAttention = false;
     bool m_skipTaskbar = false;
+    bool m_skipSwitcher = false;
     bool m_hasInitialState = false;
     QStringList m_desktops;
     QString m_menuServiceName;
